@@ -2,6 +2,7 @@
 
 import base64
 import logging
+import re
 
 import allure
 from appium import webdriver
@@ -9,6 +10,9 @@ from appium import webdriver
 from config.settings import Settings
 
 LOGGER = logging.getLogger(__name__)
+
+# lines that show an app crash or a freeze
+CRASH_SIGNALS = re.compile(r"FATAL EXCEPTION|ANR in|AndroidRuntime")
 
 
 def start_video(driver: webdriver.Remote, settings: Settings) -> bool:
@@ -46,6 +50,49 @@ def attach_screenshot(driver: webdriver.Remote, name: str) -> None:
         )
     except Exception:
         LOGGER.warning("Could not capture a screenshot", exc_info=True)
+
+
+def attach_page_source(driver: webdriver.Remote, name: str = "page-source") -> None:
+    """Attach the UI tree of the current screen to the Allure report."""
+    try:
+        allure.attach(
+            driver.page_source,
+            name=name,
+            attachment_type=allure.attachment_type.XML,
+        )
+    except Exception:
+        LOGGER.warning("Could not read the page source", exc_info=True)
+
+
+def relevant_log_lines(
+    lines: list[str], package: str, max_lines: int = 100
+) -> list[str]:
+    """Keep the lines about the app or a crash, drop the system noise."""
+    kept = [line for line in lines if package in line or CRASH_SIGNALS.search(line)]
+    return kept[-max_lines:]
+
+
+def attach_logcat(driver: webdriver.Remote, package: str, max_lines: int = 200) -> None:
+    """Attach the end of the Android log and the lines about the app."""
+    try:
+        entries = driver.get_log("logcat")
+    except Exception:
+        LOGGER.warning("Could not read the logcat", exc_info=True)
+        return
+    # the level given by Appium is always 'ALL', the real one is inside the message
+    lines = [entry["message"] for entry in entries]
+    allure.attach(
+        "\n".join(lines[-max_lines:]),
+        name="logcat-tail",
+        attachment_type=allure.attachment_type.TEXT,
+    )
+    app_lines = relevant_log_lines(lines, package)
+    if app_lines:
+        allure.attach(
+            "\n".join(app_lines),
+            name="logcat-app",
+            attachment_type=allure.attachment_type.TEXT,
+        )
 
 
 def attach_video(video: bytes, name: str) -> None:

@@ -7,6 +7,8 @@ from appium import webdriver
 
 from config.settings import Settings, get_settings
 from core.artifacts import (
+    attach_logcat,
+    attach_page_source,
     attach_screenshot,
     attach_video,
     start_video,
@@ -46,7 +48,7 @@ def settings() -> Settings:
 def driver(
     settings: Settings, request: pytest.FixtureRequest
 ) -> Iterator[webdriver.Remote]:
-    """Fresh Appium session per test. Keeps a screenshot and video on failure."""
+    """Fresh Appium session per test. Keeps evidence files on failure."""
     session = create_driver(settings, session_name=request.node.name)
     recording = start_video(session, settings) if settings.record_video else False
     try:
@@ -55,6 +57,8 @@ def driver(
         failed = _test_failed(request.node)
         if failed:
             attach_screenshot(session, "failure-screenshot")
+            attach_page_source(session)
+            attach_logcat(session, settings.android_app_package)
         video = stop_video(session) if recording else None
         if failed and video:
             attach_video(video, "failure-video")
