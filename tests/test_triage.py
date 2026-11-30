@@ -53,9 +53,7 @@ REAL_FAILURES = [
 
 
 @pytest.mark.parametrize(("error", "expected"), REAL_FAILURES)
-def test_real_failures_get_the_right_category(
-    error: str, expected: Category
-) -> None:
+def test_real_failures_get_the_right_category(error: str, expected: Category) -> None:
     assert triage(error).category is expected
 
 
