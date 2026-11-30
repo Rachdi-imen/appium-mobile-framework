@@ -27,7 +27,7 @@ jobs:
         run: ruff format --check core config pages tests
 
       - name: Unit tests
-        run: pytest tests/test_locator.py -v
+        run: pytest tests/test_locator.py tests/test_logcat_filter.py tests/test_triage.py -v
 
   tests:
     # we only start the emulator if the lint passed
