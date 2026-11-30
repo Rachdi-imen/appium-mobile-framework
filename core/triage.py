@@ -104,3 +104,15 @@ def triage(
         "No rule matches this failure.",
         "Read the error message and the screenshot by hand.",
     )
+
+
+def format_diagnosis(diagnosis: Diagnosis) -> str:
+    """Write the diagnosis as plain text for the report."""
+    lines = [
+        f"Category: {diagnosis.category}",
+        f"Summary: {diagnosis.summary}",
+        f"Next step: {diagnosis.hint}",
+    ]
+    if diagnosis.evidence:
+        lines.append(f"Matched text: {diagnosis.evidence}")
+    return "\n".join(lines)

@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.triage import Category, triage
+from core.triage import Category, format_diagnosis, triage
 
 PACKAGE = "com.saucelabs.mydemoapp.android"
 
@@ -77,3 +77,9 @@ def test_crash_of_another_app_is_ignored() -> None:
 def test_diagnosis_keeps_the_text_that_matched() -> None:
     diagnosis = triage("TimeoutException: Element not clickable: Login button")
     assert "Element not clickable" in diagnosis.evidence
+
+
+def test_diagnosis_is_written_for_the_report() -> None:
+    text = format_diagnosis(triage("AssertionError: assert 1 == 2"))
+    assert text.startswith("Category: assertion")
+    assert "Next step:" in text

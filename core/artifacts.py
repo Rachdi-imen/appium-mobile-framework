@@ -8,6 +8,7 @@ import allure
 from appium import webdriver
 
 from config.settings import Settings
+from core.triage import Diagnosis, format_diagnosis
 
 LOGGER = logging.getLogger(__name__)
 
@@ -72,13 +73,15 @@ def relevant_log_lines(
     return kept[-max_lines:]
 
 
-def attach_logcat(driver: webdriver.Remote, package: str, max_lines: int = 200) -> None:
+def attach_logcat(
+    driver: webdriver.Remote, package: str, max_lines: int = 200
+) -> list[str]:
     """Attach the end of the Android log and the lines about the app."""
     try:
         entries = driver.get_log("logcat")
     except Exception:
         LOGGER.warning("Could not read the logcat", exc_info=True)
-        return
+        return []
     # the level given by Appium is always 'ALL', the real one is inside the message
     lines = [entry["message"] for entry in entries]
     allure.attach(
@@ -93,9 +96,19 @@ def attach_logcat(driver: webdriver.Remote, package: str, max_lines: int = 200) 
             name="logcat-app",
             attachment_type=allure.attachment_type.TEXT,
         )
+    return lines
 
 
 def attach_video(video: bytes, name: str) -> None:
     """Attach a recorded video to the Allure report."""
     allure.attach(video, name=name, attachment_type=allure.attachment_type.MP4)
     LOGGER.info("Video attached to Allure (%d bytes)", len(video))
+
+
+def attach_diagnosis(diagnosis: Diagnosis) -> None:
+    """Attach the failure diagnosis to the Allure report."""
+    allure.attach(
+        format_diagnosis(diagnosis),
+        name="failure-diagnosis",
+        attachment_type=allure.attachment_type.TEXT,
+    )

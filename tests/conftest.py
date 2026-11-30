@@ -7,6 +7,7 @@ from appium import webdriver
 
 from config.settings import Settings, get_settings
 from core.artifacts import (
+    attach_diagnosis,
     attach_logcat,
     attach_page_source,
     attach_screenshot,
@@ -15,12 +16,13 @@ from core.artifacts import (
     stop_video,
 )
 from core.driver_factory import create_driver
+from core.triage import triage
 from pages.cart_page import CartPage
 from pages.catalog_page import CatalogPage
 from pages.login_page import LoginPage
 from pages.product_page import ProductPage
 
-# Save the result of each test step to know whether the test failed, so we can take a screenshot and video on failure.
+# we save the result of each test step here, to know if the test failed
 PHASE_REPORTS: pytest.StashKey[dict[str, pytest.TestReport]] = pytest.StashKey()
 
 
@@ -38,6 +40,12 @@ def _test_failed(item: pytest.Item) -> bool:
     return any(rep.failed for rep in item.stash.get(PHASE_REPORTS, {}).values())
 
 
+def _failure_text(item: pytest.Item) -> str:
+    """The error text that pytest wrote for the failed phases of the test."""
+    reports = item.stash.get(PHASE_REPORTS, {})
+    return "\n".join(rep.longreprtext for rep in reports.values() if rep.failed)
+
+
 @pytest.fixture(scope="session")
 def settings() -> Settings:
     """Validated configuration, loaded once per Pytest process."""
@@ -49,7 +57,13 @@ def driver(
     settings: Settings, request: pytest.FixtureRequest
 ) -> Iterator[webdriver.Remote]:
     """Fresh Appium session per test. Keeps evidence files on failure."""
-    session = create_driver(settings, session_name=request.node.name)
+    package = settings.android_app_package
+    try:
+        session = create_driver(settings, session_name=request.node.name)
+    except Exception as exc:
+        # no session means no screenshot, but the error text is still useful
+        attach_diagnosis(triage(str(exc), package=package))
+        raise
     recording = start_video(session, settings) if settings.record_video else False
     try:
         yield session
@@ -58,7 +72,9 @@ def driver(
         if failed:
             attach_screenshot(session, "failure-screenshot")
             attach_page_source(session)
-            attach_logcat(session, settings.android_app_package)
+            log_lines = attach_logcat(session, package)
+            diagnosis = triage(_failure_text(request.node), log_lines, package)
+            attach_diagnosis(diagnosis)
         video = stop_video(session) if recording else None
         if failed and video:
             attach_video(video, "failure-video")
